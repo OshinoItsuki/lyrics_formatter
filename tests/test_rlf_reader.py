@@ -62,6 +62,27 @@ class RlfReaderTests(unittest.TestCase):
             "じゅ[00:01:20]う＋",
         )
 
+    def test_sokuon_is_joined_to_following_kana(self):
+        # JAM Project RLFで検出された「罠（トラップ）」の差分。
+        self.assertEqual(
+            _ruby_text("トラップ", "[01:58:49][01:58:86]"),
+            "ト[01:58:49]ラ[01:58:86]ップ",
+        )
+        self.assertEqual(
+            _ruby_text("さっか", "[00:01:20]"),
+            "さ[00:01:20]っか",
+        )
+
+    def test_yoon_still_joins_previous_kana(self):
+        self.assertEqual(
+            _ruby_text("じゅう", "[01:36:01]"),
+            "じゅ[01:36:01]う",
+        )
+        self.assertEqual(
+            _ruby_text("りょく", "[02:45:83]"),
+            "りょ[02:45:83]く",
+        )
+
     def test_extract_preserves_ruby_tags_and_blank_lines(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "test.rlf"
