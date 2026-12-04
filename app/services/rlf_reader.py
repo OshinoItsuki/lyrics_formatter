@@ -24,12 +24,27 @@ def _is_kanji(value: str) -> bool:
 
 
 def _ruby_text(reading: str, timings: str) -> str:
+    # 拗音の小書き文字は直前に結合するが、促音「っ/ッ」は
+    # リズミカのエクスポート仕様では直後の文字に結合する。
+    # 例: トラップ => ト[時刻]ラ[時刻]ップ （ラッ[時刻]プではない）
     units: list[str] = []
+    pending_sokuon = ""
     for char in reading:
-        if units and char in SMALL_KANA:
+        if char in "っッ":
+            pending_sokuon += char
+        elif units and char in SMALL_KANA:
+            if pending_sokuon:
+                units[-1] += pending_sokuon
+                pending_sokuon = ""
             units[-1] += char
         else:
-            units.append(char)
+            units.append(pending_sokuon + char)
+            pending_sokuon = ""
+    if pending_sokuon:
+        if units:
+            units[-1] += pending_sokuon
+        else:
+            units.append(pending_sokuon)
     markers = RUBY_TIME.findall(timings)
     if len(markers) > max(0, len(units) - 1):
         raise RlfFormatError("ルビのタイムタグ数が文字数を超えています。")
