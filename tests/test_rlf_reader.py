@@ -83,6 +83,50 @@ class RlfReaderTests(unittest.TestCase):
             "りょ[02:45:83]く",
         )
 
+    def test_prolonged_sound_symbol_stays_in_previous_sound_unit(self):
+        # RhythmicaLyrics official example: フォーエヴァー
+        # Two ruby sub-tags belong after フォー and after エ.
+        self.assertEqual(
+            _ruby_text("フォーエヴァー", "[00:00:20][00:00:30]"),
+            "フォー[00:00:20]エ[00:00:30]ヴァー",
+        )
+        self.assertEqual(_ruby_text("じゅー", ""), "じゅー")
+
+    def test_latin_ruby_keeps_mid_word_timing_in_source_text(self):
+        data = bytearray(_minimal_rlf())
+        rows = 2
+
+        def write_cell(name, item, value):
+            base = data.find(name.encode("ascii") + b"\\x00") + len(name) + 1 + 2
+            offset = base + item * 72
+            data[offset:offset + 72] = _record(value)
+
+        for col, letter in enumerate("for"):
+            write_cell("mojitan", col * rows, letter)
+        for col, reading in enumerate(("フォーエ＋", "＋", "＋")):
+            write_cell("sakura_yomi", col, reading)
+        write_cell("sakura_timetag", 0, "[00:01:60]")
+
+        length_position = data.find(b"mojisu\\x00") + len("mojisu") + 1
+        struct.pack_into("<i", data, length_position, 3)
+        for name, col, stamp, count in (
+            ("t_jikan", 0, 100, None),
+            ("t_jikan", 1, 200, None),
+            ("t_jikan", 3, 300, None),
+            ("t_kazu", 0, 1, None),
+            ("t_kazu", 1, 1, None),
+            ("t_kazu", 3, 10, None),
+        ):
+            offset = data.find(name.encode("ascii") + b"\\x00") + len(name) + 1
+            struct.pack_into("<i", data, offset + 4 * col, stamp)
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "english.rlf"
+            path.write_bytes(data)
+            output = extract_rlf_lyrics(path)
+            self.assertIn("{f[1|00:02:00]or|", output)
+            self.assertIn("フォー[00:01:60]エ＋", output)
+
     def test_extract_preserves_ruby_tags_and_blank_lines(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "test.rlf"
