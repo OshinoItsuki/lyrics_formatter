@@ -97,7 +97,7 @@ class RlfReaderTests(unittest.TestCase):
         rows = 2
 
         def write_cell(name, item, value):
-            base = data.find(name.encode("ascii") + b"\\x00") + len(name) + 1 + 2
+            base = data.find(name.encode("ascii") + b"\x00") + len(name) + 1 + 2
             offset = base + item * 72
             data[offset:offset + 72] = _record(value)
 
@@ -117,7 +117,7 @@ class RlfReaderTests(unittest.TestCase):
             ("t_kazu", 1, 1),
             ("t_kazu", 3, 10),
         ):
-            offset = data.find(name.encode("ascii") + b"\\x00") + len(name) + 1
+            offset = data.find(name.encode("ascii") + b"\x00") + len(name) + 1
             struct.pack_into("<i", data, offset + 4 * col, stamp)
 
         with tempfile.TemporaryDirectory() as temp:
