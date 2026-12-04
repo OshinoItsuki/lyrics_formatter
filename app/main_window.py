@@ -25,6 +25,7 @@ from .services.part_extractor import extract_parts as extract_part_names
 from .services.update_service import get_latest_release as fetch_latest_release
 from .services.page_optimizer import fixed_pages, optimize_pages
 from .services.rlf_reader import extract_rlf_lyrics, RlfFormatError
+from .services.time_tag_shift import shift_time_tags
 from .settings_store import default_settings, load_settings_data, write_settings
 
 class LyricsFormatter:
@@ -133,6 +134,7 @@ class LyricsFormatter:
         
         self.settings_dialog = SettingsDialog(self)
         self.auto_allocation_dialog = AutoAllocationDialog(self)
+        self._time_shift_last = "0"
         
         self.build_ui()
         # Drop a text or native RhythmicaLyrics edit file anywhere on the app,
@@ -563,6 +565,11 @@ class LyricsFormatter:
         tool_menu.add_command(
             label="タイムタグ検査",
             command=self.inspector.show
+        )
+
+        tool_menu.add_command(
+            label="タイムタグ増減...",
+            command=self.show_time_tag_shift
         )
         
         tool_menu.add_command(
@@ -2198,6 +2205,103 @@ class LyricsFormatter:
             self._load_lyrics_file(path)
         except (OSError, ValueError, RlfFormatError) as exc:
             messagebox.showerror("歌詞ファイル読み込みエラー", str(exc), parent=self.root)
+
+    def show_time_tag_shift(self):
+        """Open a signed 10 ms time shift dialog for either lyric pane."""
+        dialog = tk.Toplevel(self.root)
+        dialog.withdraw()
+        self.apply_window_icon(dialog)
+        dialog.title("タイムタグ増減")
+        dialog.resizable(False, False)
+        dialog.transient(self.root)
+
+        amount_var = tk.StringVar(value=self._time_shift_last)
+        target_var = tk.StringVar(value="input")
+
+        frame = tk.Frame(dialog, padx=18, pady=14)
+        frame.pack(fill="both", expand=True)
+
+        tk.Label(
+            frame, text="増減する値（10ms単位・マイナスで減算）"
+        ).pack(anchor="w")
+        amount_entry = tk.Entry(frame, textvariable=amount_var, width=18)
+        amount_entry.pack(anchor="w", pady=(6, 4))
+        tk.Label(
+            frame, text="例：141 → +1.41秒、-141 → -1.41秒",
+            fg="#555555",
+        ).pack(anchor="w", pady=(0, 10))
+
+        target_group = tk.LabelFrame(frame, text="変更対象", padx=10, pady=6)
+        target_group.pack(fill="x", pady=(0, 10))
+        tk.Radiobutton(
+            target_group, text="入力欄", variable=target_var, value="input"
+        ).pack(anchor="w")
+        tk.Radiobutton(
+            target_group, text="出力欄", variable=target_var, value="output"
+        ).pack(anchor="w")
+
+        def apply_shift():
+            try:
+                value = int(amount_var.get().strip())
+            except (ValueError, TypeError):
+                messagebox.showerror(
+                    "タイムタグ増減", "10ms単位の整数を入力してください。",
+                    parent=dialog,
+                )
+                return
+            widget = self.input_text if target_var.get() == "input" else self.output_text
+            original = widget.get("1.0", "end-1c")
+            try:
+                updated, count = shift_time_tags(original, value)
+            except ValueError as exc:
+                messagebox.showerror("タイムタグ増減", str(exc), parent=dialog)
+                return
+
+            if count == 0:
+                messagebox.showinfo(
+                    "タイムタグ増減", "変更対象のタイムタグがありません。",
+                    parent=dialog,
+                )
+                return
+
+            if updated != original:
+                widget.edit_separator()
+                widget.delete("1.0", "end")
+                widget.insert("1.0", updated)
+                widget.edit_separator()
+                line_numbers = (
+                    self.areas[0][1] if target_var.get() == "input"
+                    else self.areas[1][1]
+                )
+                self.refresh_visuals(widget, line_numbers)
+                if target_var.get() == "output":
+                    self.copy_output()
+
+            self._time_shift_last = str(value)
+            dialog.destroy()
+
+        buttons = tk.Frame(frame)
+        buttons.pack(anchor="e")
+        tk.Button(
+            buttons, text="実行", width=10, command=apply_shift
+        ).pack(side="left", padx=(0, 8))
+        tk.Button(
+            buttons, text="キャンセル", width=10, command=dialog.destroy
+        ).pack(side="left")
+
+        dialog.bind("<Return>", lambda _event: apply_shift())
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.update_idletasks()
+        width = dialog.winfo_reqwidth()
+        height = dialog.winfo_reqheight()
+        self.root.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - width) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - height) // 2
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
+        dialog.deiconify()
+        dialog.grab_set()
+        amount_entry.focus_set()
+        amount_entry.select_range(0, "end")
 
     def insert_blank_line(
         self,
