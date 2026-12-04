@@ -164,7 +164,16 @@ def extract_rlf_lyrics(path: str | Path) -> str:
                     col += 1
                 else:
                     break
-            parts.append("{" + "".join(words[start:col]) + "|" + "".join(phonetics) + "}")
+            # In a Latin-letter ruby group RhythmicaLyrics can keep time
+            # tags inside the original spelling, independently from the
+            # phonetic reading.  The old reader dropped these tags entirely.
+            # The first character's tag belongs to the ruby side only.
+            latin_word = words[start].isascii() and words[start].isalpha()
+            source = "".join(
+                (tag(row, i) if latin_word and i > start else "") + words[i]
+                for i in range(start, col)
+            )
+            parts.append("{" + source + "|" + "".join(phonetics) + "}")
 
         # The line-final [10|...] tag lives after the last lyric character.
         parts.append(tag(row, length))
