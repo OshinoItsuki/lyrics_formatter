@@ -109,13 +109,13 @@ class RlfReaderTests(unittest.TestCase):
 
         length_position = data.find(b"mojisu\\x00") + len("mojisu") + 1
         struct.pack_into("<i", data, length_position, 3)
-        for name, col, stamp, count in (
-            ("t_jikan", 0, 100, None),
-            ("t_jikan", 1, 200, None),
-            ("t_jikan", 3, 300, None),
-            ("t_kazu", 0, 1, None),
-            ("t_kazu", 1, 1, None),
-            ("t_kazu", 3, 10, None),
+        for name, col, stamp in (
+            ("t_jikan", 0, 100),
+            ("t_jikan", 1, 200),
+            ("t_jikan", 3, 300),
+            ("t_kazu", 0, 1),
+            ("t_kazu", 1, 1),
+            ("t_kazu", 3, 10),
         ):
             offset = data.find(name.encode("ascii") + b"\\x00") + len(name) + 1
             struct.pack_into("<i", data, offset + 4 * col, stamp)
