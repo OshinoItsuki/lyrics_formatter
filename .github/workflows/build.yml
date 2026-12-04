@@ -58,6 +58,9 @@ jobs:
           python -m pip install pyinstaller
           python -m pip install -r requirements.txt
 
+      - name: RLF読み込み回帰テスト
+        run: python -m unittest discover -s tests -p "test_rlf_reader.py"
+
       - name: EXE作成
         shell: powershell
         run: |
