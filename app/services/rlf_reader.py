@@ -11,7 +11,10 @@ from pathlib import Path
 
 RECORD_SIZE = 72
 RECORD_MAGIC = b"\xaa\x55\x40\x00"
-SMALL_KANA = frozenset("ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ＋")
+# RhythmicaLyrics treats small kana, prolonged vowels and ＋ as part of
+# the preceding sound unit (see the official extended-output specification).
+# The sokuon handling below remains separate.
+SMALL_KANA = frozenset("ゃゅょぁぃぅぇぉゎャュョァィゥェォヮー＋")
 RUBY_TIME = re.compile(r"\[\d{2}:\d{2}:\d{2}\]")
 
 
